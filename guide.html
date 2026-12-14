@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>サムネメーカー 使い方ガイド</title>
+<style>
+:root{--accent:#e8325f;--ink:#26222a;--muted:#6b6470;--line:#e7e2ea;--soft:#fbf6f8}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f1f5;color:var(--ink);font-family:"Yu Gothic UI","Yu Gothic","Meiryo",system-ui,sans-serif;line-height:1.85;font-size:15px}
+.wrap{max-width:860px;margin:0 auto;padding:40px 28px 80px;background:#fff;min-height:100vh}
+header{border-bottom:3px solid var(--accent);padding-bottom:18px;margin-bottom:28px}
+h1{font-size:30px;margin:0;letter-spacing:.04em}
+h1 span{color:var(--accent)}
+.lead{color:var(--muted);margin:6px 0 0}
+nav{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px 20px;margin-bottom:34px}
+nav b{display:block;margin-bottom:4px}
+nav ol{margin:0;padding-left:22px;columns:2;column-gap:30px}
+nav a{color:var(--ink);text-decoration:none}
+nav a:hover{color:var(--accent)}
+h2{font-size:21px;margin:46px 0 12px;padding:6px 0 6px 14px;border-left:6px solid var(--accent);background:linear-gradient(90deg,var(--soft),transparent)}
+h3{font-size:16.5px;margin:24px 0 6px}
+p{margin:8px 0}
+ol.steps{counter-reset:s;list-style:none;padding:0}
+ol.steps>li{counter-increment:s;position:relative;padding:4px 0 10px 44px}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:4px;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:bold;display:flex;align-items:center;justify-content:center}
+table{width:100%;border-collapse:collapse;margin:10px 0 14px;font-size:14px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);white-space:nowrap}
+td:first-child{white-space:nowrap;font-weight:bold}
+.btn{display:inline-block;border:1px solid #c9c2cd;border-radius:6px;padding:0 7px;background:#f7f5f8;font-size:13.5px;white-space:nowrap}
+kbd{display:inline-block;border:1px solid #c9c2cd;border-bottom-width:2px;border-radius:4px;padding:0 6px;background:#fff;font-family:inherit;font-size:13px}
+.tip,.warn{border-radius:8px;padding:10px 14px;margin:12px 0}
+.tip{background:#eef7f1;border:1px solid #cfe8d7}
+.warn{background:#fff4e8;border:1px solid #f3d9b8}
+.tip b:first-child,.warn b:first-child{margin-right:6px}
+.flow{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.flow div{flex:1;min-width:150px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}
+.flow div b{display:block;color:var(--accent);font-size:13px}
+.flow div span{font-size:14px}
+dl.faq dt{font-weight:bold;margin-top:14px}
+dl.faq dt::before{content:"Q. ";color:var(--accent)}
+dl.faq dd{margin:4px 0 0 1.6em}
+footer{margin-top:50px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:14px}
+@media print{body{background:#fff}.wrap{padding:0;max-width:none}nav{break-after:page}h2{break-after:avoid}table,.tip,.warn{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>サムネ<span>メーカー</span> 使い方ガイド</h1>
+  <p class="lead">テンプレートを選んで、イラストをはめ込んで、文字を書き換えるだけ。配信サムネイルを簡単に作れるアプリです。</p>
+</header>
+
+<nav>
+  <b>もくじ</b>
+  <ol>
+    <li><a href="#start">はじめに・起動のしかた</a></li>
+    <li><a href="#flow">基本の流れ</a></li>
+    <li><a href="#image">イラストを入れる</a></li>
+    <li><a href="#text">文字を書き換える</a></li>
+    <li><a href="#fx">加工・フィルター</a></li>
+    <li><a href="#tpl">テンプレート</a></li>
+    <li><a href="#font">フォントの入れ方</a></li>
+    <li><a href="#save">画像を保存する</a></li>
+    <li><a href="#keys">操作のまとめ</a></li>
+    <li><a href="#faq">困ったとき</a></li>
+  </ol>
+</nav>
+
+<h2 id="start">1. はじめに・起動のしかた</h2>
+<p><b>必要なもの：</b>パソコン（Windows / Mac）と <b>Google Chrome</b>（おすすめ。Microsoft Edge でも使えます）。インストールは不要です。</p>
+<h3>開き方</h3>
+<ol class="steps">
+  <li>送られてきた<b>リンクをクリック</b>するだけで開きます。</li>
+  <li>次から開きやすいように、<b>ブックマーク（お気に入り）</b>に登録しておくと便利です。</li>
+</ol>
+<h3>アプリとしてパソコンに入れる（おすすめ）</h3>
+<p>Chromeの機能で、デスクトップやスタートメニューにアイコンを作り、アプリ専用のウィンドウで開けるようになります。</p>
+<ol class="steps">
+  <li>サムネメーカーをChromeで開きます。</li>
+  <li>アドレスバーの右端に出る <b>インストールのアイコン</b>（画面に矢印のマーク）を押します。<br>出ていない時は、右上の「︙」→「<b>キャスト、保存、共有</b>」→「<b>ページをアプリとしてインストール</b>」（または「インストール」）を選びます。</li>
+  <li>「インストール」を押すと、アプリ専用のウィンドウで開き、デスクトップやスタートメニューに「サムネメーカー」のアイコンができます。</li>
+</ol>
+<div class="tip"><b>💡</b>一度開いたあとは、インターネットにつながっていない時も開けます。<br>
+はめ込むイラストはパソコンの中だけで加工され、インターネット上には送られません。</div>
+
+<h2 id="flow">2. 基本の流れ</h2>
+<div class="flow">
+  <div><b>STEP 1</b><span>テンプレートを選ぶ</span></div>
+  <div><b>STEP 2</b><span>イラストを入れる</span></div>
+  <div><b>STEP 3</b><span>文字を書き換える</span></div>
+  <div><b>STEP 4</b><span>PNG / JPGで保存</span></div>
+</div>
+<p>画面は、左がサムネイルのプレビュー、右が設定パネル（①テンプレート ②画像 ③文字 ④加工・フィルター）です。</p>
+
+<h2 id="image">3. イラストを入れる</h2>
+<h3>読み込み方（どれでもOK）</h3>
+<ul>
+  <li>画像ファイルをプレビューに<b>ドラッグ＆ドロップ</b></li>
+  <li>上の <span class="btn">🖼 画像を開く</span> ボタンから選ぶ</li>
+  <li>画像をコピーして <kbd>Ctrl</kbd>+<kbd>V</kbd> で貼り付け</li>
+  <li>イラストがまだない状態で、プレビューの何もない所をクリック</li>
+</ul>
+<h3>位置と大きさの調整</h3>
+<table>
+  <tr><th>操作</th><th>内容</th></tr>
+  <tr><td>ドラッグ</td><td>イラストを動かす（文字のない所をつかむ）</td></tr>
+  <tr><td>マウスホイール</td><td>拡大・縮小（カーソルの位置を中心に）</td></tr>
+  <tr><td>拡大率</td><td>スライダーでも拡大・縮小できます</td></tr>
+  <tr><td><span class="btn">画面に合わせる</span></td><td>位置と大きさを最初の状態に戻す</td></tr>
+  <tr><td><span class="btn">左右反転</span></td><td>イラストを左右反転する</td></tr>
+</table>
+
+<h2 id="text">4. 文字を書き換える</h2>
+<h3>書き換え方（2通り）</h3>
+<ol class="steps">
+  <li><b>プレビューの文字をクリック</b> → すぐ横に入力ボックスが出ます。打った文字がその場で反映されます。<span class="btn">OK</span> か <kbd>Esc</kbd> で閉じます（<kbd>Enter</kbd> は改行）。</li>
+  <li>右パネル「③ 文字」の<b>一覧に直接入力</b>することもできます。</li>
+</ol>
+<h3>動かす・増やす</h3>
+<ul>
+  <li><b>ドラッグ</b>で移動。画面の中央付近では自動で中央にピタッと合います（水色の線が出ます）。</li>
+  <li>選んだ文字は矢印キーで少しずつ、<kbd>Shift</kbd>+矢印キーで大きく動かせます。</li>
+  <li><span class="btn">＋ 追加</span> <span class="btn">複製</span> <span class="btn">削除</span> <span class="btn">前面へ</span> <span class="btn">背面へ</span> で文字を増やしたり、重なり順を変えたりできます。</li>
+</ul>
+<h3>文字の設定（文字を選ぶと変更できます）</h3>
+<table>
+  <tr><th>項目</th><th>内容</th></tr>
+  <tr><td>フォント</td><td>書体を選びます。好きなフォントの追加は <a href="#font">7. フォントの入れ方</a> へ</td></tr>
+  <tr><td>太字</td><td>太くします</td></tr>
+  <tr><td>縦書き</td><td>縦書きにします。改行すると列が左に増えます</td></tr>
+  <tr><td>自動で収める</td><td>文字が長くなっても枠からはみ出さないよう自動で小さくします。わざとはみ出させたい時はオフに</td></tr>
+  <tr><td>かなを詰める</td><td>カタカナ・ひらがなの間を自動で詰めて、間延びして見えないようにします</td></tr>
+  <tr><td>大きさ（最大）</td><td>文字の大きさ。「自動で収める」がオンの時は、これが最大サイズになります</td></tr>
+  <tr><td>文字色</td><td>文字の色</td></tr>
+  <tr><td>フチの太さ／色</td><td>文字のまわりのフチ取り</td></tr>
+  <tr><td>光（ぼかし）／光の色</td><td>ネオンのように光らせます。数字を上げるほど広く光ります</td></tr>
+  <tr><td>文字間（%）</td><td>文字と文字の間隔。文字の大きさに対する割合なので、大きさを変えてもバランスが崩れません</td></tr>
+  <tr><td>行間</td><td>改行した時の行（列）の間隔</td></tr>
+  <tr><td>回転</td><td>文字を傾けます</td></tr>
+  <tr><td>後ろをぼかす</td><td>その文字の後ろのイラストだけをぼかして、文字を読みやすくします</td></tr>
+</table>
+
+<h2 id="fx">5. 加工・フィルター</h2>
+<table>
+  <tr><th>項目</th><th>内容</th></tr>
+  <tr><td>明るさ／コントラスト／彩度</td><td>イラスト全体の明るさ・メリハリ・色の鮮やかさ</td></tr>
+  <tr><td>色味（色・合成・強さ）</td><td>イラスト全体に色をかぶせます。「乗算」は暗く色づき、「スクリーン」は明るく色づきます</td></tr>
+  <tr><td>顔以外のぼかし</td><td>顔のまわり以外をぼかして、顔を目立たせます（ぼかしの強さ）</td></tr>
+  <tr><td>くっきり範囲</td><td>ぼかさずに残す丸の大きさ</td></tr>
+  <tr><td>周辺の暗さ／範囲／色</td><td>画面の端を暗く（または色を付けて）、真ん中に目線を集めます</td></tr>
+  <tr><td>外枠の太さ／色／濃さ</td><td>まわりの縁。「濃さ」を下げるとイラストが透けて見えます</td></tr>
+  <tr><td>内側の線／色／光</td><td>縁の内側に引く線。光らせることもできます</td></tr>
+</table>
+<h3>顔の位置を指定する</h3>
+<ol class="steps">
+  <li>「④ 加工・フィルター」の <span class="btn">👤 顔の位置をクリックで指定</span> を押します。</li>
+  <li>プレビュー上で<b>顔のあたりをクリック</b>します。</li>
+  <li>顔のまわりはくっきり、外側はふんわりぼけます。水色の点線が「くっきり残る範囲」です。</li>
+</ol>
+<div class="tip"><b>💡</b>顔の位置はイラストに付いていくので、あとからイラストを動かしたり拡大しても大丈夫です。新しいイラストを読み込んだら、もう一度指定してください。</div>
+
+<h2 id="tpl">6. テンプレート</h2>
+<p>テンプレートは「文字」と「加工」のセットです。選ぶと文字と加工が切り替わります（イラストはそのまま）。</p>
+<h3>最初から入っているテンプレート</h3>
+<table>
+  <tr><th>名前</th><th>雰囲気</th></tr>
+  <tr><td>ネオンレッド（縦書き）</td><td>赤いネオン、大きな縦文字、顔以外のぼかし</td></tr>
+  <tr><td>ポップ（ゲーム実況）</td><td>明るく元気、黄色い文字に黒フチ</td></tr>
+  <tr><td>シンプル（下に大きく）</td><td>下に白い文字だけのシンプルな形</td></tr>
+  <tr><td>深夜ブルー（縦書き）</td><td>青く暗い、ホラー・怪談向け</td></tr>
+  <tr><td>ゆめかわピンク</td><td>パステルピンクのやわらかい雰囲気</td></tr>
+</table>
+<h3>自分のテンプレートを作る・共有する</h3>
+<table>
+  <tr><th>ボタン</th><th>内容</th></tr>
+  <tr><td><span class="btn">今の状態をマイテンプレに保存</span></td><td>今の文字と加工を、名前を付けて保存します（このパソコン・このブラウザに保存）</td></tr>
+  <tr><td><span class="btn">マイテンプレを削除</span></td><td>選んでいるマイテンプレを消します（標準テンプレは消せません）</td></tr>
+  <tr><td><span class="btn">テンプレを書き出し</span></td><td>今の状態を <b>.json ファイル</b>として保存します。他の人に渡せます</td></tr>
+  <tr><td><span class="btn">テンプレを読み込み</span></td><td>受け取った .json ファイルを読み込みます。プレビューへドラッグ＆ドロップでもOK</td></tr>
+</table>
+<div class="tip"><b>💡</b>テンプレートを切り替えると文字は書き換わります。作った文字を残したい時は、先に「マイテンプレに保存」しておきましょう。</div>
+
+<h2 id="font">7. フォントの入れ方</h2>
+<p>無料で使えるフォントがたくさんある <b>Google Fonts</b> を例に説明します。ここでは丸ゴシック体の「M PLUS Rounded 1c」を入れてみます。</p>
+
+<h3>① フォントをダウンロードする</h3>
+<ol class="steps">
+  <li>ブラウザで「<b>M PLUS Rounded 1c Google Fonts</b>」と検索し、<b>fonts.google.com</b> のページを開きます。</li>
+  <li>右上の <span class="btn">Get font</span> を押します。</li>
+  <li>次の画面で <span class="btn">Download all</span> を押します。ZIPファイルが「ダウンロード」フォルダに保存されます。</li>
+</ol>
+<div class="warn"><b>⚠</b>サイトの見た目やボタン名は変わることがあります。同じような名前のボタンを探してください。</div>
+
+<h3>② ZIPファイルを展開する</h3>
+<ol class="steps">
+  <li>ダウンロードしたZIPファイルを右クリック →「<b>すべて展開</b>」を選びます（Macはダブルクリック）。</li>
+  <li>出てきたフォルダの中に <b>.ttf</b> のファイルが入っています。例：<code>MPLUSRounded1c-ExtraBold.ttf</code>、<code>MPLUSRounded1c-Black.ttf</code>（Blackがいちばん太い）</li>
+</ol>
+
+<h3>③ サムネメーカーに追加する</h3>
+<ol class="steps">
+  <li>サムネメーカーの上の <span class="btn">🔤 フォント追加</span> を押して、使いたい <b>.ttf</b> ファイルを選びます。<br>（.ttf ファイルをプレビューにドラッグ＆ドロップしてもOK）</li>
+  <li>文字を選んで、右パネルの「フォント」から追加したフォントを選びます。</li>
+</ol>
+<div class="tip"><b>💡</b>一度追加したフォントはアプリが覚えているので、次に開いた時も使えます。使える形式は <b>.ttf / .otf / .woff / .woff2</b> です。</div>
+
+<h3>（参考）Windowsにインストールする場合</h3>
+<p>他のアプリ（Word など）でも使いたい場合は、.ttf ファイルを右クリック →「<b>インストール</b>」を選びます。</p>
+<div class="warn"><b>⚠</b>Windowsにインストールしただけでは、サムネメーカーのフォント一覧には出てきません。サムネメーカーで使う時は、必ず ③ の「フォント追加」で読み込んでください。</div>
+
+<h3>フォントの利用ルールについて</h3>
+<p>Google Fonts のフォントは、配信サムネイルなどの商用利用もできるライセンス（SIL Open Font License など）のものがほとんどです。それ以外のサイトのフォントを使う時は、配布ページで「商用利用OKか」を確認してください。</p>
+
+<h2 id="save">8. 画像を保存する</h2>
+<ul>
+  <li>右上の <span class="btn">PNGで保存</span> または <span class="btn">JPGで保存</span> を押すと、<b>「ダウンロード」フォルダ</b>に保存されます。</li>
+  <li>サイズは <b>1920×1080</b>（YouTubeなどのサムネイルと同じ横長16:9）です。</li>
+  <li>水色の選択枠や点線は、保存した画像には入りません。</li>
+</ul>
+<div class="tip"><b>💡</b>YouTubeのサムネイルはファイルサイズに上限（2MB）があります。PNGで大きすぎてアップロードできない時は <b>JPGで保存</b> を使ってください。</div>
+
+<h2 id="keys">9. 操作のまとめ</h2>
+<table>
+  <tr><th>操作</th><th>内容</th></tr>
+  <tr><td>文字をクリック</td><td>文字を選んで、入力ボックスを開く</td></tr>
+  <tr><td>文字をドラッグ</td><td>文字を動かす</td></tr>
+  <tr><td>何もない所をドラッグ</td><td>イラストを動かす</td></tr>
+  <tr><td>マウスホイール</td><td>イラストの拡大・縮小</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>コピーした画像を貼り付け</td></tr>
+  <tr><td>矢印キー／<kbd>Shift</kbd>+矢印</td><td>選んだ文字を少し／大きく動かす</td></tr>
+  <tr><td><kbd>Delete</kbd></td><td>選んだ文字を削除</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>入力ボックスを閉じる／顔の位置指定をやめる</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>入力ボックスを閉じる</td></tr>
+</table>
+
+<h2 id="faq">10. 困ったとき</h2>
+<dl class="faq">
+  <dt>作業の途中で閉じてしまった</dt>
+  <dd>文字と加工の設定は自動で保存されていて、次に開くと元に戻ります。<b>イラストは保存されない</b>ので、もう一度読み込んでください。</dd>
+  <dt>文字を大きくしても大きくならない／勝手に小さくなる</dt>
+  <dd>「自動で収める」が働いています。文字を画面の中央寄りに動かすか、その文字の「自動で収める」をオフにしてください。</dd>
+  <dt>追加したフォントやマイテンプレが消えた</dt>
+  <dd>フォントとマイテンプレは<b>ブラウザごと</b>に保存されます。別のブラウザ・別のパソコンで開いた時や、ブラウザの閲覧データを削除した時は、もう一度追加してください。大事なテンプレは「テンプレを書き出し」で .json ファイルにしておくと安心です。</dd>
+  <dt>画像が読み込めない</dt>
+  <dd>iPhoneの写真（HEIC形式）など、ブラウザが対応していない形式は読み込めません。PNG / JPG に変換してから読み込んでください。</dd>
+  <dt>フォントが一覧に出てこない</dt>
+  <dd>Windowsにインストールしただけでは出てきません。<span class="btn">🔤 フォント追加</span> から .ttf ファイルを読み込んでください。</dd>
+  <dt>テンプレートを友だちに渡したい</dt>
+  <dd>「テンプレを書き出し」で作った .json ファイルを渡して、相手は「テンプレを読み込み」で開けばOKです。使っているフォントは相手も追加しておく必要があります。</dd>
+  <dt>文字が明朝体にならない・形が違う</dt>
+  <dd>パソコンに入っているフォントによって見た目が変わることがあります。気になる場合は、フォントを追加して使ってください。</dd>
+</dl>
+
+<footer>サムネメーカー 使い方ガイド ／ このガイドはブラウザの印刷（<kbd>Ctrl</kbd>+<kbd>P</kbd>）から「PDFに保存」を選ぶと、PDFにできます。</footer>
+</div>
+</body>
+</html>
