@@ -192,7 +192,7 @@ const FX0 = {brightness:100, contrast:100, saturate:100,
   vignette:0, vignetteSize:50, vignetteColor:'#000000',
   frameWidth:0, frameColor:'#000000', frameOpacity:100, lineWidth:0, lineColor:'#ffffff', lineGlow:0,
   bloom:0, bloomThreshold:60,
-  backBlur:0, chrMatch:0, chrBright:100, rim:0, rimWidth:14, rimAngle:-45, rimColor:'#fff0dc'};
+  blurStyle:'normal', backBlur:0, chrMatch:0, chrBright:100, rim:0, rimWidth:14, rimAngle:-45, rimColor:'#fff0dc'};
 const T0 = {text:'テキスト', x:960, y:540, size:140, font:GOTH, bold:true, color:'#ffffff',
   strokeWidth:0, strokeColor:'#000000', glowSize:0, glowColor:'#ff1a4a',
   vertical:false, tracking:0, lineHeight:1.1, rotate:0, autoFit:true, bgBlur:0, kanaTight:true};
@@ -273,20 +273,37 @@ function setFocusFrom(p) {
   S.focusV = Math.min(1, Math.max(0, 0.5 + (p.y - S.imgY) / r.dh));
 }
 function flashFocus() { S.focusShowUntil = performance.now() + 1500; schedule(); setTimeout(schedule, 1550); }
+/* ぼかし方：
+   normal＝普通にぼかす
+   vivid ＝ぼかすと色が混ざってくすむので、鮮やかさとメリハリを足して元の色に近づける
+   soft  ＝元の絵の上に、ぼかした絵を半分重ねる（形と色を残したまま、ふんわりにじませる） */
+function blurLayer(c, filt, px, drawFn) {
+  const st = S.fx.blurStyle;
+  if (st === 'soft') {
+    c.globalAlpha = 0.6; c.filter = `${filt} blur(${px}px)`; drawFn(c);
+    c.globalCompositeOperation = 'soft-light'; c.globalAlpha = 0.45; c.filter = `${filt} blur(${px * 1.5}px) saturate(1.2)`; drawFn(c);
+  } else if (st === 'vivid') {
+    c.filter = `${filt} blur(${px}px) saturate(1.4) contrast(1.08)`; drawFn(c);
+  } else {
+    c.filter = `${filt} blur(${px}px)`; drawFn(c);
+  }
+  c.filter = 'none'; c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+}
 let baseKey = '';
 function buildBase() {
   const f = S.fx;
-  const key = [S.imgId, S.imgX, S.imgY, S.imgScale, S.flip, f.brightness, f.contrast, f.saturate, f.edgeBlur, f.focusSize, S.focusU, S.focusV, f.backBlur].join('|');
+  const key = [S.imgId, S.imgX, S.imgY, S.imgScale, S.flip, f.brightness, f.contrast, f.saturate, f.edgeBlur, f.focusSize, S.focusU, S.focusV, f.backBlur, f.blurStyle].join('|');
   if (key === baseKey) return; baseKey = key;
   bctx.clearRect(0, 0, W, H);
   if (!S.img) return;
   const filt = `brightness(${f.brightness}%) contrast(${f.contrast}%) saturate(${f.saturate}%)`;
   bctx.filter = filt; drawImg(bctx); bctx.filter = 'none';
   // 背景ぼかし（ぼかしていない絵の上に重ねるので、画面の端が黒くならない）
-  if (f.backBlur > 0) { bctx.filter = filt + ` blur(${f.backBlur}px)`; drawImg(bctx); bctx.filter = 'none'; }
+  if (f.backBlur > 0) blurLayer(bctx, filt, f.backBlur, drawImg);
   if (f.edgeBlur > 0) {
     octx.globalCompositeOperation = 'source-over'; octx.clearRect(0, 0, W, H);
-    octx.filter = filt + ` blur(${f.edgeBlur + f.backBlur}px)`; drawImg(octx); octx.filter = 'none';
+    if (f.blurStyle === 'soft') { octx.filter = filt; drawImg(octx); octx.filter = 'none'; }
+    blurLayer(octx, filt, f.edgeBlur + f.backBlur, drawImg);
     octx.globalCompositeOperation = 'destination-in';
     const p = focusPt(), g = octx.createRadialGradient(p.x, p.y, p.r, p.x, p.y, p.r + H * 0.3);
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)');
@@ -457,12 +474,14 @@ function drawText(c, t) {
 /* 文字の後ろだけイラストをぼかす */
 const blurCache = new Map();
 function blurredBase(strength) {
-  const key = baseKey + '#' + strength;
+  const key = baseKey + '#' + strength + '#' + S.fx.blurStyle;
   let cv2 = blurCache.get(key);
   if (!cv2) {
     if (blurCache.size > 4) blurCache.clear();
     cv2 = document.createElement('canvas'); cv2.width = W; cv2.height = H;
-    const x = cv2.getContext('2d'); x.filter = `blur(${strength}px)`; x.drawImage(base, 0, 0); x.filter = 'none';
+    const x = cv2.getContext('2d'), drawBase = c => c.drawImage(base, 0, 0);
+    if (S.fx.blurStyle === 'soft') drawBase(x);
+    blurLayer(x, '', strength, drawBase);
     blurCache.set(key, cv2);
   }
   return cv2;
@@ -548,6 +567,7 @@ function changed() { schedule(); clearTimeout(saveT); saveT = setTimeout(saveWor
 function saveWork() { try { localStorage.setItem(LS_WORK, JSON.stringify({fx:S.fx, texts:S.texts})); } catch(e) {} }
 
 /* ---------- パネル生成 ---------- */
+const BLUR_STYLES = [['normal','普通'],['vivid','色を鮮やかに残す'],['soft','ふんわり（元の絵を残す）']];
 const MODES = [['multiply','乗算'],['overlay','オーバーレイ'],['soft-light','ソフトライト'],['screen','スクリーン'],['color','カラー'],['source-over','通常']];
 const FX_UI = [
   ['明るさ','brightness','range',30,180,1], ['コントラスト','contrast','range',30,200,1], ['彩度','saturate','range',0,200,1],
@@ -556,6 +576,7 @@ const FX_UI = [
   ['—'],
   ['色味（色）','tintColor','color'], ['色味の合成','tintMode','select',MODES], ['色味の強さ','tintAmount','range',0,100,1],
   ['—'],
+  ['ぼかし方','blurStyle','select',BLUR_STYLES],
   ['顔以外のぼかし','edgeBlur','range',0,40,0.1], ['くっきり範囲','focusSize','range',5,100,1],
   ['','pickFocusBtn','button','👤 顔の位置をクリックで指定'],
   ['—'],
@@ -565,6 +586,7 @@ const FX_UI = [
   ['内側の線','lineWidth','range',0,30,1], ['線の色','lineColor','color'], ['線の光','lineGlow','range',0,60,1],
 ];
 const CHR_UI = [
+  ['ぼかし方','blurStyle','select',BLUR_STYLES],
   ['背景ぼかし','backBlur','range',0,30,0.1], ['色なじませ','chrMatch','range',0,100,1], ['キャラの明るさ','chrBright','range',50,150,1],
   ['—'],
   ['リムライト','rim','range',0,100,1], ['光の幅','rimWidth','range',2,60,1], ['光の向き','rimAngle','range',-180,180,5], ['光の色','rimColor','color'],
