@@ -157,6 +157,10 @@ output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;fon
 </aside>
 
 <div id="toast"></div>
+<!-- ホワイトバランス用（色ごとの強さを変えるフィルター） -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="wbF" color-interpolation-filters="sRGB"><feColorMatrix id="wbM" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter>
+</svg>
 
 <script>
 'use strict';
@@ -191,7 +195,7 @@ const FX0 = {brightness:100, contrast:100, saturate:100,
   edgeBlur:0, focusSize:45,
   vignette:0, vignetteSize:50, vignetteColor:'#000000',
   frameWidth:0, frameColor:'#000000', frameOpacity:100, lineWidth:0, lineColor:'#ffffff', lineGlow:0,
-  bloom:0, bloomThreshold:60,
+  bloom:0, bloomThreshold:60, wbTemp:0, wbTint:0, wholeBlur:0,
   blurStyle:'normal', backBlur:0, chrMatch:0, chrBright:100, rim:0, rimWidth:14, rimAngle:-45, rimColor:'#fff0dc'};
 const T0 = {text:'テキスト', x:960, y:540, size:140, font:GOTH, bold:true, color:'#ffffff',
   strokeWidth:0, strokeColor:'#000000', glowSize:0, glowColor:'#ff1a4a',
@@ -389,6 +393,28 @@ function bloom(c) {
   c.restore();
 }
 
+/* ホワイトバランス・全体ぼかし（背景とキャラをまとめて。文字と枠にはかけない） */
+let wbVals = '';
+function postImage(c) {
+  const f = S.fx, wb = !!(f.wbTemp || f.wbTint);
+  if (!(f.wholeBlur > 0) && !wb) return;
+  if (wb) {
+    // 暖かく＝赤を強く青を弱く／赤紫寄り＝緑を弱く。明るさは変わらないように割り戻す
+    const t = f.wbTemp / 100, m = f.wbTint / 100;
+    let r = 1 + 0.22 * t, g = 1 + 0.03 * t - 0.16 * m, b = 1 - 0.26 * t;
+    const l = 0.299 * r + 0.587 * g + 0.114 * b; r /= l; g /= l; b /= l;
+    const v = `${r} 0 0 0 0  0 ${g} 0 0 0  0 0 ${b} 0 0  0 0 0 1 0`;
+    if (v !== wbVals) { wbVals = v; $('wbM').setAttribute('values', v); }
+  }
+  const filt = wb ? 'url(#wbF)' : '', drawCv = x => x.drawImage(cv, 0, 0);
+  octx.save(); octx.setTransform(1, 0, 0, 1, 0, 0);
+  octx.globalCompositeOperation = 'source-over'; octx.globalAlpha = 1; octx.clearRect(0, 0, W, H);
+  octx.filter = filt || 'none'; drawCv(octx); octx.filter = 'none';
+  if (f.wholeBlur > 0) blurLayer(octx, filt, f.wholeBlur, drawCv);
+  octx.restore();
+  c.drawImage(off, 0, 0);
+}
+
 const ROT = new Set([...'ー－―—～〜…‥()（）「」『』【】〈〉《》<>＜＞→←=＝-~:：|｜']);
 const PUNC = new Set([...'、。，．,.']);
 const SMALL = new Set([...'ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ']);
@@ -517,6 +543,7 @@ function render(showSel = true) {
   if (S.img) for (const t of texts) if (t.bgBlur > 0) drawBgBlur(c, t);
   if (S.chr) { buildChr(); c.drawImage(chrOut, 0, 0); }
   bloom(c);
+  postImage(c);
   if (f.tintAmount > 0) {
     c.globalCompositeOperation = f.tintMode; c.globalAlpha = f.tintAmount/100;
     c.fillStyle = f.tintColor; c.fillRect(0, 0, W, H);
@@ -572,11 +599,14 @@ const MODES = [['multiply','乗算'],['overlay','オーバーレイ'],['soft-lig
 const FX_UI = [
   ['明るさ','brightness','range',30,180,1], ['コントラスト','contrast','range',30,200,1], ['彩度','saturate','range',0,200,1],
   ['—'],
+  ['色温度（寒↔暖）','wbTemp','range',-100,100,1], ['色かぶり（緑↔赤紫）','wbTint','range',-100,100,1],
+  ['—'],
   ['ふんわり発光','bloom','range',0,100,1], ['光るしきい値','bloomThreshold','range',0,95,1],
   ['—'],
   ['色味（色）','tintColor','color'], ['色味の合成','tintMode','select',MODES], ['色味の強さ','tintAmount','range',0,100,1],
   ['—'],
   ['ぼかし方','blurStyle','select',BLUR_STYLES],
+  ['全体ぼかし','wholeBlur','range',0,20,0.1],
   ['顔以外のぼかし','edgeBlur','range',0,40,0.1], ['くっきり範囲','focusSize','range',5,100,1],
   ['','pickFocusBtn','button','👤 顔の位置をクリックで指定'],
   ['—'],
