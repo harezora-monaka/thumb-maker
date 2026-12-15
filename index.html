@@ -199,7 +199,7 @@ const FX0 = {brightness:100, contrast:100, saturate:100,
   blurStyle:'normal', backBlur:0, chrMatch:0, chrBright:100, rim:0, rimWidth:14, rimAngle:-45, rimColor:'#fff0dc'};
 const T0 = {text:'テキスト', x:960, y:540, size:140, font:GOTH, bold:true, color:'#ffffff',
   strokeWidth:0, strokeColor:'#000000', glowSize:0, glowColor:'#ff1a4a',
-  vertical:false, tracking:0, lineHeight:1.1, rotate:0, autoFit:true, bgBlur:0, kanaTight:true};
+  vertical:false, tracking:0, lineHeight:1.1, rotate:0, autoFit:true, bgBlur:0, bgBlurPad:35, bgDim:0, kanaTight:true};
 
 /* ---------- 標準テンプレート ---------- */
 const BUILTIN = [
@@ -500,12 +500,15 @@ function drawText(c, t) {
 /* 文字の後ろだけイラストをぼかす */
 const blurCache = new Map();
 function blurredBase(strength) {
-  const key = baseKey + '#' + strength + '#' + S.fx.blurStyle;
+  const key = baseKey + '#' + strength + '#' + S.fx.blurStyle + '#' + (S.chr ? chrKey : '') + '#' + !!S.img;
   let cv2 = blurCache.get(key);
   if (!cv2) {
     if (blurCache.size > 4) blurCache.clear();
     cv2 = document.createElement('canvas'); cv2.width = W; cv2.height = H;
-    const x = cv2.getContext('2d'), drawBase = c => c.drawImage(base, 0, 0);
+    const x = cv2.getContext('2d'), drawBase = c => {
+      if (S.img) c.drawImage(base, 0, 0);
+      if (S.chr) c.drawImage(chrOut, 0, 0);   /* キャラも一緒にぼかす */
+    };
     if (S.fx.blurStyle === 'soft') drawBase(x);
     blurLayer(x, '', strength, drawBase);
     blurCache.set(key, cv2);
@@ -513,14 +516,20 @@ function blurredBase(strength) {
   return cv2;
 }
 function drawBgBlur(c, t) {
-  const e = eff(t), L = layout(ctx, e), pad = e.size * 0.35, feather = Math.max(30, e.size * 0.3);
+  const e = eff(t), L = layout(ctx, e), pr = (t.bgBlurPad ?? 35) / 100;
+  const pad = e.size * pr, feather = Math.max(20, e.size * Math.max(0.12, pr * 0.85));
   octx.save(); octx.setTransform(1, 0, 0, 1, 0, 0);
   octx.globalCompositeOperation = 'source-over'; octx.clearRect(0, 0, W, H);
   octx.filter = `blur(${feather}px)`; octx.fillStyle = '#000';
   octx.translate(t.x, t.y); octx.rotate(t.rotate * Math.PI / 180);
   octx.fillRect(-L.w / 2 - pad, -L.h / 2 - pad, L.w + pad * 2, L.h + pad * 2);
   octx.setTransform(1, 0, 0, 1, 0, 0); octx.filter = 'none';
-  octx.globalCompositeOperation = 'source-in'; octx.drawImage(blurredBase(t.bgBlur), 0, 0);
+  if (t.bgBlur > 0) { octx.globalCompositeOperation = 'source-in'; octx.drawImage(blurredBase(t.bgBlur), 0, 0); }
+  if (t.bgDim > 0) {   /* 後ろを暗くして文字を読みやすく */
+    octx.globalCompositeOperation = t.bgBlur > 0 ? 'source-atop' : 'source-in';
+    octx.globalAlpha = Math.min(1, t.bgDim / 100); octx.fillStyle = '#000'; octx.fillRect(0, 0, W, H);
+    octx.globalAlpha = 1;
+  }
   octx.restore();
   c.drawImage(off, 0, 0);
 }
@@ -540,8 +549,8 @@ function render(showSel = true) {
     }
   }
   const texts = S.hideText ? [] : S.texts;
-  if (S.img) for (const t of texts) if (t.bgBlur > 0) drawBgBlur(c, t);
   if (S.chr) { buildChr(); c.drawImage(chrOut, 0, 0); }
+  if (S.img || S.chr) for (const t of texts) if (t.bgBlur > 0 || t.bgDim > 0) drawBgBlur(c, t);
   bloom(c);
   postImage(c);
   if (f.tintAmount > 0) {
@@ -629,7 +638,9 @@ const T_UI = [
   ['フチの太さ','strokeWidth','range',0,40,1], ['フチの色','strokeColor','color'],
   ['光（ぼかし）','glowSize','range',0,120,1], ['光の色','glowColor','color'],
   ['文字間（%）','tracking','range',-30,80,1], ['行間','lineHeight','range',0.6,2.5,0.05], ['回転','rotate','range',-45,45,1],
-  ['後ろをぼかす','bgBlur','range',0,40,0.1],
+  ['—'],
+  ['後ろをぼかす','bgBlur','range',0,40,0.1], ['ぼかす範囲（%）','bgBlurPad','range',5,120,1],
+  ['後ろを暗く','bgDim','range',0,90,1],
 ];
 function build(container, spec, attr) {
   for (const s of spec) {
