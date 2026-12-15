@@ -32,7 +32,9 @@ aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;
 details{border-bottom:1px solid var(--line)}
 summary{padding:11px 14px;font-weight:bold;cursor:pointer;user-select:none}
 .body{padding:2px 14px 14px;display:grid;gap:8px}
-.row{display:grid;grid-template-columns:92px 1fr 40px;align-items:center;gap:8px}
+.row{display:grid;grid-template-columns:92px 1fr 54px;align-items:center;gap:8px}
+.row input.num{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:2px 4px;font:inherit;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.row input.num:focus{outline:none;border-color:var(--accent)}
 .row>label{color:var(--muted)}
 .row input[type=range]{width:100%;accent-color:var(--accent)}
 .row input[type=color]{width:100%;height:28px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);padding:2px}
@@ -61,6 +63,11 @@ output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;fon
   <button id="btnFont">🔤 フォント追加</button>
   <div class="spacer"></div>
   <button id="btnHelp" title="使い方ガイドを開きます">？ 使い方</button>
+  <select id="saveSize" title="保存する画像の大きさ" style="width:auto">
+    <option value="1920">1920×1080</option>
+    <option value="1280">1280×720（軽め）</option>
+    <option value="960">960×540（さらに軽め）</option>
+  </select>
   <button id="btnJpg">JPGで保存</button>
   <button id="btnPng" class="primary">PNGで保存</button>
   <input type="file" id="fileImg" accept="image/*" hidden>
@@ -549,7 +556,7 @@ const FX_UI = [
   ['—'],
   ['色味（色）','tintColor','color'], ['色味の合成','tintMode','select',MODES], ['色味の強さ','tintAmount','range',0,100,1],
   ['—'],
-  ['顔以外のぼかし','edgeBlur','range',0,40,1], ['くっきり範囲','focusSize','range',5,100,1],
+  ['顔以外のぼかし','edgeBlur','range',0,40,0.1], ['くっきり範囲','focusSize','range',5,100,1],
   ['','pickFocusBtn','button','👤 顔の位置をクリックで指定'],
   ['—'],
   ['周辺の暗さ','vignette','range',0,100,1], ['暗さの範囲','vignetteSize','range',0,100,1], ['周辺の色','vignetteColor','color'],
@@ -558,7 +565,7 @@ const FX_UI = [
   ['内側の線','lineWidth','range',0,30,1], ['線の色','lineColor','color'], ['線の光','lineGlow','range',0,60,1],
 ];
 const CHR_UI = [
-  ['背景ぼかし','backBlur','range',0,30,1], ['色なじませ','chrMatch','range',0,100,1], ['キャラの明るさ','chrBright','range',50,150,1],
+  ['背景ぼかし','backBlur','range',0,30,0.1], ['色なじませ','chrMatch','range',0,100,1], ['キャラの明るさ','chrBright','range',50,150,1],
   ['—'],
   ['リムライト','rim','range',0,100,1], ['光の幅','rimWidth','range',2,60,1], ['光の向き','rimAngle','range',-180,180,5], ['光の色','rimColor','color'],
 ];
@@ -570,7 +577,7 @@ const T_UI = [
   ['フチの太さ','strokeWidth','range',0,40,1], ['フチの色','strokeColor','color'],
   ['光（ぼかし）','glowSize','range',0,120,1], ['光の色','glowColor','color'],
   ['文字間（%）','tracking','range',-30,80,1], ['行間','lineHeight','range',0.6,2.5,0.05], ['回転','rotate','range',-45,45,1],
-  ['後ろをぼかす','bgBlur','range',0,40,1],
+  ['後ろをぼかす','bgBlur','range',0,40,0.1],
 ];
 function build(container, spec, attr) {
   for (const s of spec) {
@@ -587,12 +594,24 @@ function build(container, spec, attr) {
     else if (type === 'check') { el = document.createElement('input'); el.type = 'checkbox'; el.style.justifySelf = 'start'; }
     else if (type === 'textarea') { el = document.createElement('textarea'); el.rows = 2; row.style.gridTemplateColumns = '92px 1fr'; }
     el.dataset[attr] = key; row.appendChild(el);
-    if (type === 'range') row.appendChild(document.createElement('output'));
+    if (type === 'range') {
+      // 右の数字は直接入力もできる（スライダーより細かく合わせたい時用）
+      const num = document.createElement('input'); num.type = 'number'; num.className = 'num';
+      num.min = a; num.max = b; num.step = step;
+      num.addEventListener('input', () => {
+        if (num.value === '') return;
+        const v = Math.min(+b, Math.max(+a, parseFloat(num.value)));
+        if (isNaN(v)) return;
+        el.value = v; el.dispatchEvent(new Event('input'));
+      });
+      num.addEventListener('change', () => { num.value = el.value; });
+      row.appendChild(num);
+    }
     container.appendChild(row);
   }
 }
 const readVal = el => el.type === 'checkbox' ? el.checked : (el.type === 'range' ? parseFloat(el.value) : el.value);
-const outp = el => { const o = el.parentElement.querySelector('output'); if (o) o.textContent = el.value; };
+const outp = el => { const o = el.parentElement.querySelector('input.num'); if (o && o !== document.activeElement) o.value = el.value; };
 function writeVal(el, v) {
   if (el.type === 'checkbox') el.checked = !!v;
   else if (el.classList.contains('fontSel')) { if (![...el.options].some(o => o.value === v)) el.add(new Option(v.split(',')[0].replace(/"/g, ''), v)); el.value = v; }
@@ -824,9 +843,17 @@ function download(blob, name) {
 function stamp() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }
 function exportImg(type) {
   render(false);
-  cv.toBlob(b => { download(b, `サムネ_${stamp()}.${type === 'image/png' ? 'png' : 'jpg'}`); toast('保存しました（ダウンロードフォルダ）'); }, type, 0.92);
+  const sw = +$('saveSize').value || W, sh = Math.round(sw * H / W);
+  let src = cv;
+  if (sw !== W) {
+    src = mk(sw, sh); const x = src.getContext('2d');
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, sw, sh);
+  }
+  src.toBlob(b => { download(b, `サムネ_${sw}x${sh}_${stamp()}.${type === 'image/png' ? 'png' : 'jpg'}`); toast(`${sw}×${sh}で保存しました（ダウンロードフォルダ）`); }, type, 0.92);
   render(true);
 }
+try { const v = localStorage.getItem('thumbmaker.saveSize'); if (v) $('saveSize').value = v; } catch(e) {}
+$('saveSize').onchange = () => { try { localStorage.setItem('thumbmaker.saveSize', $('saveSize').value); } catch(e) {} };
 $('btnPng').onclick = () => exportImg('image/png');
 $('btnHelp').onclick = () => {
   const w = window.open('guide.html', '_blank');
