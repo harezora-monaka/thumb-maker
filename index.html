@@ -127,6 +127,7 @@ output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;fon
   <details open>
     <summary>④ 文字</summary>
     <div class="body">
+      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="showText" checked style="accent-color:var(--accent)"> 文字を表示する（オフにすると、文字なしで画像だけ保存できます）</label>
       <div class="layers" id="layers"></div>
       <div class="btns">
         <button class="small" id="tAdd">＋ 追加</button>
@@ -224,11 +225,12 @@ const BUILTIN = [
      {text:'おやすみ配信',x:960,y:900,size:140,font:MARU,color:'#ffffff',strokeWidth:12,strokeColor:'#ff7eb6',glowSize:20,glowColor:'#ff7eb6'},
      {text:'☆ 雑談 ☆',x:960,y:160,size:80,font:MARU,color:'#ff7eb6',strokeWidth:8,strokeColor:'#ffffff'}
    ]},
+  {name:'文字なし（画像の加工だけ）', fx:{}, texts:[]},
 ];
 
 /* ---------- 状態 ---------- */
 const S = {img:null, imgId:0, imgX:W/2, imgY:H/2, imgScale:1, flip:false,
-  chr:null, chrId:0, chrX:W/2, chrY:H/2, chrScale:1, chrFlip:false, target:'img', focusU:0.5, focusV:0.5, focusShowUntil:0, pickFocus:false, fx:{...FX0}, texts:[], sel:-1, guides:[]};
+  chr:null, chrId:0, chrX:W/2, chrY:H/2, chrScale:1, chrFlip:false, target:'img', hideText:false, focusU:0.5, focusV:0.5, focusShowUntil:0, pickFocus:false, fx:{...FX0}, texts:[], sel:-1, guides:[]};
 const LS_WORK = 'thumbmaker.work', LS_TPL = 'thumbmaker.templates';
 const userTpls = () => { try { return JSON.parse(localStorage.getItem(LS_TPL)) || []; } catch(e) { return []; } };
 const setUserTpls = a => { try { localStorage.setItem(LS_TPL, JSON.stringify(a)); } catch(e) { toast('保存に失敗しました'); } };
@@ -485,7 +487,8 @@ function render(showSel = true) {
       c.font = '400 34px "Yu Gothic",Meiryo,sans-serif'; c.fillText('（何もない所をクリックでも選べます）', W/2, H/2 + 40);
     }
   }
-  if (S.img) for (const t of S.texts) if (t.bgBlur > 0) drawBgBlur(c, t);
+  const texts = S.hideText ? [] : S.texts;
+  if (S.img) for (const t of texts) if (t.bgBlur > 0) drawBgBlur(c, t);
   if (S.chr) { buildChr(); c.drawImage(chrOut, 0, 0); }
   bloom(c);
   if (f.tintAmount > 0) {
@@ -504,7 +507,7 @@ function render(showSel = true) {
     if (f.lineGlow > 0) { c.shadowColor = f.lineColor; c.shadowBlur = f.lineGlow; }
     c.strokeRect(ins, ins, W - ins*2, H - ins*2); c.restore();
   }
-  S.texts.forEach(t => drawText(c, t));
+  texts.forEach(t => drawText(c, t));
   if (showSel && S.img && S.fx.edgeBlur > 0 && (S.pickFocus || performance.now() < S.focusShowUntil)) {
     const p = focusPt();
     c.save(); c.strokeStyle = '#00e0ff'; c.lineWidth = 4; c.setLineDash([16, 10]);
@@ -522,7 +525,7 @@ function render(showSel = true) {
       c.save(); c.setLineDash([14, 8]); c.lineWidth = 3; c.strokeStyle = '#ffcc33';
       c.strokeRect(S.chrX - w/2, S.chrY - h/2, w, h); c.restore();
     }
-    const t = S.texts[S.sel];
+    const t = texts[S.sel];
     if (t) {
       const L = layout(c, eff(t));
       c.save(); c.translate(t.x, t.y); c.rotate(t.rotate*Math.PI/180);
@@ -741,6 +744,7 @@ function importTpl(file) {
 }
 
 /* ---------- 文字レイヤー操作 ---------- */
+$('showText').onchange = e => { S.hideText = !e.target.checked; if (S.hideText) { closeInline(); select(-1); } schedule(); };
 $('tAdd').onclick = () => { S.texts.push({...T0, text:'テキスト'}); select(S.texts.length - 1); changed(); requestAnimationFrame(() => openInline(S.sel)); };
 $('tDup').onclick = () => { const t = S.texts[S.sel]; if (!t) return; S.texts.push({...t, x:t.x + 40, y:t.y + 40}); select(S.texts.length - 1); changed(); };
 $('tDel').onclick = () => { if (S.sel < 0) return; S.texts.splice(S.sel, 1); select(-1); changed(); };
@@ -833,6 +837,7 @@ $('btnJpg').onclick = () => exportImg('image/jpeg');
 /* ---------- キャンバス操作 ---------- */
 const pt = e => { const r = cv.getBoundingClientRect(); return {x:(e.clientX - r.left) * W / r.width, y:(e.clientY - r.top) * H / r.height}; };
 function hit(p) {
+  if (S.hideText) return -1;
   for (let i = S.texts.length - 1; i >= 0; i--) {
     const t = S.texts[i], L = layout(ctx, eff(t)), a = -t.rotate * Math.PI/180, dx = p.x - t.x, dy = p.y - t.y;
     const lx = dx*Math.cos(a) - dy*Math.sin(a), ly = dx*Math.sin(a) + dy*Math.cos(a);
