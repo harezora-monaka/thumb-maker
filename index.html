@@ -64,6 +64,7 @@ output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;fon
   <button id="btnJpg">JPGで保存</button>
   <button id="btnPng" class="primary">PNGで保存</button>
   <input type="file" id="fileImg" accept="image/*" hidden>
+  <input type="file" id="fileChr" accept="image/png,image/webp,image/*" hidden>
   <input type="file" id="fileFont" accept=".ttf,.otf,.woff,.woff2" hidden>
   <input type="file" id="fileTpl" accept=".json,application/json" hidden>
 </header>
@@ -96,20 +97,35 @@ output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;fon
   </details>
 
   <details open>
-    <summary>② 画像</summary>
+    <summary>② 背景画像</summary>
     <div class="body">
       <div class="btns">
-        <button class="small" id="imgOpen2">画像を選ぶ</button>
+        <button class="small" id="imgOpen2">背景画像を選ぶ</button>
         <button class="small" id="imgFit">画面に合わせる</button>
         <button class="small" id="imgFlip">左右反転</button>
       </div>
       <div id="imgUI"></div>
-      <div class="hint"><b>ドラッグ</b>で移動、<b>マウスホイール</b>で拡大縮小。<b>Ctrl+V</b>で貼り付け、<b>ドラッグ＆ドロップ</b>でも読み込めます。</div>
+      <div class="hint"><b>ドラッグ</b>で移動、<b>マウスホイール</b>で拡大縮小。<b>Ctrl+V</b>で貼り付け、<b>ドラッグ＆ドロップ</b>でも読み込めます。<br>1枚絵のイラストもここに入れます。</div>
     </div>
   </details>
 
   <details open>
-    <summary>③ 文字</summary>
+    <summary>③ キャラ（背景が透明なPNG）</summary>
+    <div class="body">
+      <div class="btns">
+        <button class="small" id="chrOpen">キャラ画像を選ぶ</button>
+        <button class="small" id="chrFit">位置を戻す</button>
+        <button class="small" id="chrFlip">左右反転</button>
+        <button class="small" id="chrRemove">外す</button>
+      </div>
+      <div id="chrUI"></div>
+      <div id="chrFxUI" class="body" style="padding:0"></div>
+      <div class="hint">背景が透明なPNGは、ドロップするだけで自動でキャラとして入ります。キャラを<b>ドラッグ</b>で移動、キャラをクリックしてから<b>マウスホイール</b>で拡大縮小。<br><b>色なじませ</b>：背景の色と明るさにキャラを合わせます。<br><b>リムライト</b>：キャラの輪郭に、後ろからの光を足します。「光の向き」で光が来る方向を変えられます。</div>
+    </div>
+  </details>
+
+  <details open>
+    <summary>④ 文字</summary>
     <div class="body">
       <div class="layers" id="layers"></div>
       <div class="btns">
@@ -127,7 +143,7 @@ output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;fon
   </details>
 
   <details open>
-    <summary>④ 加工・フィルター</summary>
+    <summary>⑤ 加工・フィルター</summary>
     <div class="body" id="fxUI"></div>
   </details>
 </aside>
@@ -141,6 +157,14 @@ const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const off = document.createElement('canvas'); off.width = W; off.height = H; const octx = off.getContext('2d');
 const base = document.createElement('canvas'); base.width = W; base.height = H; const bctx = base.getContext('2d');
 const $ = id => document.getElementById(id);
+const mk = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+// キャラ用：そのままの形（当たり判定・リムライト用）／加工後／リムライト作業用
+const chrMask = mk(), chrMaskX = chrMask.getContext('2d', {willReadFrequently:true});
+const chrOut = mk(), chrOutX = chrOut.getContext('2d');
+const rimA = mk(), rimAX = rimA.getContext('2d'), rimB = mk(), rimBX = rimB.getContext('2d');
+// 発光用（1/4サイズで処理して軽くする）
+const bl1 = mk(W/4, H/4), bl1X = bl1.getContext('2d'), bl2 = mk(W/4, H/4), bl2X = bl2.getContext('2d');
+const avgC = mk(16, 9), avgX = avgC.getContext('2d', {willReadFrequently:true});
 
 /* ---------- フォント ---------- */
 const FONTS = [
@@ -158,7 +182,9 @@ const FX0 = {brightness:100, contrast:100, saturate:100,
   tintColor:'#ff1a4a', tintMode:'multiply', tintAmount:0,
   edgeBlur:0, focusSize:45,
   vignette:0, vignetteSize:50, vignetteColor:'#000000',
-  frameWidth:0, frameColor:'#000000', frameOpacity:100, lineWidth:0, lineColor:'#ffffff', lineGlow:0};
+  frameWidth:0, frameColor:'#000000', frameOpacity:100, lineWidth:0, lineColor:'#ffffff', lineGlow:0,
+  bloom:0, bloomThreshold:60,
+  backBlur:0, chrMatch:0, chrBright:100, rim:0, rimWidth:14, rimAngle:-45, rimColor:'#fff0dc'};
 const T0 = {text:'テキスト', x:960, y:540, size:140, font:GOTH, bold:true, color:'#ffffff',
   strokeWidth:0, strokeColor:'#000000', glowSize:0, glowColor:'#ff1a4a',
   vertical:false, tracking:0, lineHeight:1.1, rotate:0, autoFit:true, bgBlur:0, kanaTight:true};
@@ -201,7 +227,8 @@ const BUILTIN = [
 ];
 
 /* ---------- 状態 ---------- */
-const S = {img:null, imgId:0, imgX:W/2, imgY:H/2, imgScale:1, flip:false, focusU:0.5, focusV:0.5, focusShowUntil:0, pickFocus:false, fx:{...FX0}, texts:[], sel:-1, guides:[]};
+const S = {img:null, imgId:0, imgX:W/2, imgY:H/2, imgScale:1, flip:false,
+  chr:null, chrId:0, chrX:W/2, chrY:H/2, chrScale:1, chrFlip:false, target:'img', focusU:0.5, focusV:0.5, focusShowUntil:0, pickFocus:false, fx:{...FX0}, texts:[], sel:-1, guides:[]};
 const LS_WORK = 'thumbmaker.work', LS_TPL = 'thumbmaker.templates';
 const userTpls = () => { try { return JSON.parse(localStorage.getItem(LS_TPL)) || []; } catch(e) { return []; } };
 const setUserTpls = a => { try { localStorage.setItem(LS_TPL, JSON.stringify(a)); } catch(e) { toast('保存に失敗しました'); } };
@@ -240,15 +267,17 @@ function flashFocus() { S.focusShowUntil = performance.now() + 1500; schedule();
 let baseKey = '';
 function buildBase() {
   const f = S.fx;
-  const key = [S.imgId, S.imgX, S.imgY, S.imgScale, S.flip, f.brightness, f.contrast, f.saturate, f.edgeBlur, f.focusSize, S.focusU, S.focusV].join('|');
+  const key = [S.imgId, S.imgX, S.imgY, S.imgScale, S.flip, f.brightness, f.contrast, f.saturate, f.edgeBlur, f.focusSize, S.focusU, S.focusV, f.backBlur].join('|');
   if (key === baseKey) return; baseKey = key;
   bctx.clearRect(0, 0, W, H);
   if (!S.img) return;
   const filt = `brightness(${f.brightness}%) contrast(${f.contrast}%) saturate(${f.saturate}%)`;
   bctx.filter = filt; drawImg(bctx); bctx.filter = 'none';
+  // 背景ぼかし（ぼかしていない絵の上に重ねるので、画面の端が黒くならない）
+  if (f.backBlur > 0) { bctx.filter = filt + ` blur(${f.backBlur}px)`; drawImg(bctx); bctx.filter = 'none'; }
   if (f.edgeBlur > 0) {
     octx.globalCompositeOperation = 'source-over'; octx.clearRect(0, 0, W, H);
-    octx.filter = filt + ` blur(${f.edgeBlur}px)`; drawImg(octx); octx.filter = 'none';
+    octx.filter = filt + ` blur(${f.edgeBlur + f.backBlur}px)`; drawImg(octx); octx.filter = 'none';
     octx.globalCompositeOperation = 'destination-in';
     const p = focusPt(), g = octx.createRadialGradient(p.x, p.y, p.r, p.x, p.y, p.r + H * 0.3);
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)');
@@ -256,6 +285,82 @@ function buildBase() {
     octx.globalCompositeOperation = 'source-over';
     bctx.drawImage(off, 0, 0);
   }
+}
+
+/* ---------- キャラ（透過PNG） ---------- */
+// 背景の平均の色（色なじませ用）
+let avgKey = null, avgCol = [128, 128, 128];
+function bgAvg() {
+  if (avgKey === baseKey) return avgCol; avgKey = baseKey;
+  avgX.clearRect(0, 0, 16, 9); avgX.drawImage(base, 0, 0, 16, 9);
+  const d = avgX.getImageData(0, 0, 16, 9).data; let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) { if (d[i+3] < 10) continue; r += d[i]; g += d[i+1]; b += d[i+2]; n++; }
+  avgCol = n ? [r/n, g/n, b/n] : [128, 128, 128];
+  return avgCol;
+}
+function chrSize() { const h = H * 0.9 * S.chrScale; return {w:S.chr.width * h / S.chr.height, h}; }
+function drawChr(c) {
+  const {w, h} = chrSize();
+  c.save(); c.translate(S.chrX, S.chrY); if (S.chrFlip) c.scale(-1, 1);
+  c.drawImage(S.chr, -w/2, -h/2, w, h); c.restore();
+}
+let chrKey = '';
+function buildChr() {
+  const f = S.fx, avg = bgAvg(), m = f.chrMatch / 100;
+  const key = [S.chrId, S.chrX, S.chrY, S.chrScale, S.chrFlip, f.chrMatch, f.chrBright, f.rim, f.rimWidth, f.rimAngle, f.rimColor, m > 0 ? avg.join(',') : ''].join('|');
+  if (key === chrKey) return; chrKey = key;
+  chrMaskX.clearRect(0, 0, W, H); drawChr(chrMaskX);
+  const o = chrOutX;
+  o.globalCompositeOperation = 'source-over'; o.globalAlpha = 1; o.clearRect(0, 0, W, H);
+  // 明るさ：背景が暗いほどキャラも暗く、明るいほど明るく
+  const lum = (0.299*avg[0] + 0.587*avg[1] + 0.114*avg[2]) / 255;
+  const bf = f.chrBright / 100 * (1 + (Math.min(1, lum * 1.6) - 0.75) * 0.6 * m);
+  o.filter = `brightness(${bf})`; o.drawImage(chrMask, 0, 0); o.filter = 'none';
+  // 色味：背景の平均の色を乗算で重ねる
+  if (m > 0) {
+    const mx = Math.max(avg[0], avg[1], avg[2], 1);
+    o.globalCompositeOperation = 'multiply'; o.globalAlpha = Math.min(1, m * 0.9);
+    o.fillStyle = `rgb(${avg.map(v => Math.round(255 * (0.35 + 0.65 * v / mx))).join(',')})`; o.fillRect(0, 0, W, H);
+    o.globalAlpha = 1; o.globalCompositeOperation = 'destination-in'; o.drawImage(chrMask, 0, 0);
+    o.globalCompositeOperation = 'source-over';
+  }
+  // リムライト：光が来る側の輪郭だけを光らせる
+  if (f.rim > 0) {
+    const a = f.rimAngle * Math.PI / 180, lx = Math.cos(a), ly = Math.sin(a), w = f.rimWidth * S.chrScale;
+    rimAX.globalCompositeOperation = 'source-over'; rimAX.clearRect(0, 0, W, H); rimAX.drawImage(chrMask, 0, 0);
+    rimAX.globalCompositeOperation = 'destination-out'; rimAX.drawImage(chrMask, -lx * w, -ly * w);
+    rimAX.globalCompositeOperation = 'source-over';
+    rimBX.globalCompositeOperation = 'source-over'; rimBX.clearRect(0, 0, W, H);
+    rimBX.filter = `blur(${Math.max(1, w * 0.35)}px)`; rimBX.drawImage(rimA, 0, 0); rimBX.filter = 'none';
+    rimBX.globalCompositeOperation = 'source-in'; rimBX.fillStyle = f.rimColor; rimBX.fillRect(0, 0, W, H);
+    rimBX.globalCompositeOperation = 'destination-in'; rimBX.drawImage(chrMask, 0, 0);
+    rimBX.globalCompositeOperation = 'source-over';
+    o.globalCompositeOperation = 'lighter'; o.globalAlpha = Math.min(1, f.rim / 100);
+    o.drawImage(rimB, 0, 0); o.drawImage(rimB, 0, 0);
+    o.globalAlpha = 1; o.globalCompositeOperation = 'source-over';
+  }
+}
+function hitChr(p) {
+  if (!S.chr) return false;
+  buildChr();
+  const x = Math.round(p.x), y = Math.round(p.y);
+  if (x < 0 || y < 0 || x >= W || y >= H) return false;
+  return chrMaskX.getImageData(x, y, 1, 1).data[3] > 20;
+}
+/* ふんわり発光（明るい部分をにじませて光らせる） */
+function bloom(c) {
+  const f = S.fx; if (!(f.bloom > 0)) return;
+  const T = f.bloomThreshold / 100 * 0.9;
+  // しきい値より暗い所を黒にする： x → (x − T) / (1 − T)
+  bl1X.clearRect(0, 0, W/4, H/4);
+  bl1X.filter = `brightness(${1 / (1 + T)}) contrast(${(1 + T) / (1 - T)})`;
+  bl1X.drawImage(cv, 0, 0, W/4, H/4); bl1X.filter = 'none';
+  c.save(); c.globalCompositeOperation = 'screen';
+  for (const [rad, al] of [[3, 0.8], [14, 0.7]]) {
+    bl2X.clearRect(0, 0, W/4, H/4); bl2X.filter = `blur(${rad}px)`; bl2X.drawImage(bl1, 0, 0); bl2X.filter = 'none';
+    c.globalAlpha = Math.min(1, f.bloom / 100 * al * 1.3); c.drawImage(bl2, 0, 0, W, H);
+  }
+  c.restore();
 }
 
 const ROT = new Set([...'ー－―—～〜…‥()（）「」『』【】〈〉《》<>＜＞→←=＝-~:：|｜']);
@@ -374,13 +479,15 @@ function render(showSel = true) {
   else {
     const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#3a3a46'); g.addColorStop(1, '#16161c');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    if (showSel) {
+    if (showSel && !S.chr) {
       c.fillStyle = '#ffffff55'; c.font = '700 54px "Yu Gothic",Meiryo,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText('ここに画像をドラッグ＆ドロップ', W/2, H/2 - 30);
       c.font = '400 34px "Yu Gothic",Meiryo,sans-serif'; c.fillText('（何もない所をクリックでも選べます）', W/2, H/2 + 40);
     }
   }
   if (S.img) for (const t of S.texts) if (t.bgBlur > 0) drawBgBlur(c, t);
+  if (S.chr) { buildChr(); c.drawImage(chrOut, 0, 0); }
+  bloom(c);
   if (f.tintAmount > 0) {
     c.globalCompositeOperation = f.tintMode; c.globalAlpha = f.tintAmount/100;
     c.fillStyle = f.tintColor; c.fillRect(0, 0, W, H);
@@ -410,6 +517,11 @@ function render(showSel = true) {
     c.save(); c.strokeStyle = '#00e0ff'; c.lineWidth = 2; c.setLineDash([10, 8]);
     for (const g of S.guides) { c.beginPath(); if (g === 'v') { c.moveTo(W/2, 0); c.lineTo(W/2, H); } else { c.moveTo(0, H/2); c.lineTo(W, H/2); } c.stroke(); }
     c.restore();
+    if (S.chr && S.target === 'chr' && S.sel < 0) {
+      const {w, h} = chrSize();
+      c.save(); c.setLineDash([14, 8]); c.lineWidth = 3; c.strokeStyle = '#ffcc33';
+      c.strokeRect(S.chrX - w/2, S.chrY - h/2, w, h); c.restore();
+    }
     const t = S.texts[S.sel];
     if (t) {
       const L = layout(c, eff(t));
@@ -430,6 +542,8 @@ const MODES = [['multiply','乗算'],['overlay','オーバーレイ'],['soft-lig
 const FX_UI = [
   ['明るさ','brightness','range',30,180,1], ['コントラスト','contrast','range',30,200,1], ['彩度','saturate','range',0,200,1],
   ['—'],
+  ['ふんわり発光','bloom','range',0,100,1], ['光るしきい値','bloomThreshold','range',0,95,1],
+  ['—'],
   ['色味（色）','tintColor','color'], ['色味の合成','tintMode','select',MODES], ['色味の強さ','tintAmount','range',0,100,1],
   ['—'],
   ['顔以外のぼかし','edgeBlur','range',0,40,1], ['くっきり範囲','focusSize','range',5,100,1],
@@ -439,6 +553,11 @@ const FX_UI = [
   ['—'],
   ['外枠の太さ','frameWidth','range',0,120,1], ['外枠の色','frameColor','color'], ['外枠の濃さ','frameOpacity','range',0,100,1],
   ['内側の線','lineWidth','range',0,30,1], ['線の色','lineColor','color'], ['線の光','lineGlow','range',0,60,1],
+];
+const CHR_UI = [
+  ['背景ぼかし','backBlur','range',0,30,1], ['色なじませ','chrMatch','range',0,100,1], ['キャラの明るさ','chrBright','range',50,150,1],
+  ['—'],
+  ['リムライト','rim','range',0,100,1], ['光の幅','rimWidth','range',2,60,1], ['光の向き','rimAngle','range',-180,180,5], ['光の色','rimColor','color'],
 ];
 const T_UI = [
   ['フォント','font','font'],
@@ -491,6 +610,7 @@ function syncText() {
   if (t) document.querySelectorAll('[data-t]').forEach(el => writeVal(el, t[el.dataset.t]));
 }
 function syncImg() { const el = document.querySelector('[data-img]'); el.value = Math.round(S.imgScale*100); outp(el); }
+function syncChr() { const el = document.querySelector('[data-chr]'); el.value = Math.round(S.chrScale*100); outp(el); }
 const fitRows = ta => { ta.rows = Math.max(1, ta.value.split('\n').length); };
 function renderLayers() {
   const box = $('layers'); box.innerHTML = '';
@@ -540,6 +660,8 @@ $('inlineOk').onclick = closeInline;
 build($('fxUI'), FX_UI, 'fx');
 build($('textUI'), T_UI, 't');
 build($('imgUI'), [['拡大率(%)','imgScale','range',20,800,1]], 'img');
+build($('chrUI'), [['大きさ(%)','chrScale','range',20,300,1]], 'chr');
+build($('chrFxUI'), CHR_UI, 'fx');
 fillFontSelects();
 document.querySelectorAll('[data-fx]').forEach(el => el.addEventListener('input', () => {
   S.fx[el.dataset.fx] = readVal(el); outp(el); changed();
@@ -562,6 +684,7 @@ document.querySelectorAll('[data-t]').forEach(el => el.addEventListener('input',
   changed();
 }));
 document.querySelector('[data-img]').addEventListener('input', e => { S.imgScale = parseFloat(e.target.value)/100; outp(e.target); schedule(); });
+document.querySelector('[data-chr]').addEventListener('input', e => { S.chrScale = parseFloat(e.target.value)/100; outp(e.target); S.target = 'chr'; schedule(); });
 
 /* ---------- テンプレート ---------- */
 function fillTplSelect(selectVal) {
@@ -625,17 +748,44 @@ $('tUp').onclick = () => { const i = S.sel; if (i < 0 || i >= S.texts.length - 1
 $('tDown').onclick = () => { const i = S.sel; if (i <= 0) return; [S.texts[i], S.texts[i-1]] = [S.texts[i-1], S.texts[i]]; select(i - 1); changed(); };
 
 /* ---------- 画像 ---------- */
-function loadImageFile(file) {
+// 透明な部分がある画像（切り抜いたキャラ）かどうか
+function hasAlpha(im) {
+  const c = mk(64, 64), x = c.getContext('2d', {willReadFrequently:true}); x.drawImage(im, 0, 0, 64, 64);
+  const d = x.getImageData(0, 0, 64, 64).data; let n = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 200) n++;
+  return n > 64 * 64 * 0.03;
+}
+// kind: 'bg'＝背景、'chr'＝キャラ、なし＝透明部分があればキャラ、なければ背景
+function loadImageFile(file, kind) {
   const im = new Image();
-  im.onload = () => { S.img = im; S.imgId++; S.focusU = 0.5; S.focusV = 0.5; fitImage(); toast('画像を読み込みました'); };
+  im.onload = () => {
+    if (!kind) kind = hasAlpha(im) ? 'chr' : 'bg';
+    if (kind === 'chr') return setChr(im);
+    S.img = im; S.imgId++; S.focusU = 0.5; S.focusV = 0.5; S.target = 'img'; fitImage(); toast('背景画像を読み込みました');
+  };
   im.onerror = () => toast('この画像は読み込めませんでした');
   im.src = URL.createObjectURL(file);
 }
+function setChr(im) {
+  const first = !S.chr;
+  S.chr = im; S.chrId++; S.target = 'chr'; select(-1); fitChr();
+  // はじめてキャラを入れた時は、なじむ設定を軽く入れておく
+  if (first && !S.fx.backBlur && !S.fx.chrMatch && !S.fx.rim) { S.fx.backBlur = 6; S.fx.chrMatch = 35; S.fx.rim = 45; syncFx(); changed(); }
+  toast(S.img ? 'キャラ画像を読み込みました' : 'キャラ画像を読み込みました。背景画像も入れてください');
+}
 function fitImage() { S.imgX = W/2; S.imgY = H/2; S.imgScale = 1; syncImg(); schedule(); }
-$('btnOpen').onclick = $('imgOpen2').onclick = () => $('fileImg').click();
-$('fileImg').onchange = e => { if (e.target.files[0]) loadImageFile(e.target.files[0]); e.target.value = ''; };
+function fitChr() { S.chrX = W/2; S.chrY = H/2 + H*0.05; S.chrScale = 1; syncChr(); schedule(); }
+let pickKind;
+const openPicker = kind => { pickKind = kind; $('fileImg').click(); };
+$('btnOpen').onclick = () => openPicker();
+$('imgOpen2').onclick = () => openPicker('bg');
+$('chrOpen').onclick = () => openPicker('chr');
+$('fileImg').onchange = e => { if (e.target.files[0]) loadImageFile(e.target.files[0], pickKind); e.target.value = ''; };
 $('imgFit').onclick = fitImage;
 $('imgFlip').onclick = () => { S.flip = !S.flip; schedule(); };
+$('chrFit').onclick = () => { if (S.chr) fitChr(); };
+$('chrFlip').onclick = () => { if (!S.chr) return; S.chrFlip = !S.chrFlip; schedule(); };
+$('chrRemove').onclick = () => { if (!S.chr) return; S.chr = null; S.chrId++; S.target = 'img'; schedule(); toast('キャラを外しました'); };
 
 /* ---------- フォント読み込み（ブラウザに記憶） ---------- */
 function idb() { return new Promise((res, rej) => { const r = indexedDB.open('thumbmaker', 1); r.onupgradeneeded = () => r.result.createObjectStore('fonts', {keyPath:'name'}); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
@@ -697,16 +847,17 @@ cv.addEventListener('pointerdown', e => {
   if (S.pickFocus && S.img) { setFocusFrom(p); setPickMode(false); flashFocus(); changed(); toast('顔の位置を設定しました'); return; }
   const i = hit(p);
   if (i >= 0) { select(i); const t = S.texts[i]; drag = {type:'text', dx:p.x - t.x, dy:p.y - t.y, sx:p.x, sy:p.y, moved:false}; }
+  else if (hitChr(p)) { S.target = 'chr'; select(-1); drag = {type:'chr', dx:p.x - S.chrX, dy:p.y - S.chrY}; }
   else {
-    select(-1);
+    S.target = 'img'; select(-1);
     if (S.img) drag = {type:'img', dx:p.x - S.imgX, dy:p.y - S.imgY};
-    else { $('fileImg').click(); return; }
+    else { openPicker(); return; }
   }
-  cv.setPointerCapture(e.pointerId); cv.style.cursor = drag.type === 'img' ? 'grabbing' : 'move';
+  cv.setPointerCapture(e.pointerId); cv.style.cursor = drag.type === 'text' ? 'move' : 'grabbing';
 });
 cv.addEventListener('pointermove', e => {
   const p = pt(e);
-  if (!drag) { cv.style.cursor = S.pickFocus ? 'crosshair' : (hit(p) >= 0 ? 'move' : 'grab'); return; }
+  if (!drag) { cv.style.cursor = S.pickFocus ? 'crosshair' : (hit(p) >= 0 || hitChr(p) ? 'move' : 'grab'); return; }
   if (drag.type === 'text') {
     if (!drag.moved && Math.hypot(p.x - drag.sx, p.y - drag.sy) < 8) return;
     drag.moved = true;
@@ -714,7 +865,8 @@ cv.addEventListener('pointermove', e => {
     if (Math.abs(nx - W/2) < 16) { nx = W/2; S.guides.push('v'); }
     if (Math.abs(ny - H/2) < 16) { ny = H/2; S.guides.push('h'); }
     t.x = Math.round(nx); t.y = Math.round(ny);
-  } else { S.imgX = p.x - drag.dx; S.imgY = p.y - drag.dy; }
+  } else if (drag.type === 'chr') { S.chrX = Math.round(p.x - drag.dx); S.chrY = Math.round(p.y - drag.dy); }
+  else { S.imgX = p.x - drag.dx; S.imgY = p.y - drag.dy; }
   schedule();
 });
 const endDrag = e => {
@@ -725,8 +877,15 @@ const endDrag = e => {
 };
 cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
 cv.addEventListener('wheel', e => {
-  e.preventDefault(); if (!S.img) return;
-  const p = pt(e), ns = Math.min(8, Math.max(0.2, S.imgScale * Math.exp(-e.deltaY * 0.0015))), k = ns / S.imgScale;
+  e.preventDefault();
+  const p = pt(e);
+  if (S.chr && S.target === 'chr') {
+    const ns = Math.min(3, Math.max(0.2, S.chrScale * Math.exp(-e.deltaY * 0.0015))), k = ns / S.chrScale;
+    S.chrX = Math.round(p.x - (p.x - S.chrX) * k); S.chrY = Math.round(p.y - (p.y - S.chrY) * k); S.chrScale = ns; syncChr(); schedule();
+    return;
+  }
+  if (!S.img) return;
+  const ns = Math.min(8, Math.max(0.2, S.imgScale * Math.exp(-e.deltaY * 0.0015))), k = ns / S.imgScale;
   S.imgX = p.x - (p.x - S.imgX) * k; S.imgY = p.y - (p.y - S.imgY) * k; S.imgScale = ns; syncImg(); schedule();
 }, {passive:false});
 
@@ -772,7 +931,7 @@ fillTplSelect();
 let restored = false;
 try { const w = JSON.parse(localStorage.getItem(LS_WORK)); if (w && Array.isArray(w.texts)) { applyTemplate(w); restored = true; } } catch(e) {}
 if (!restored) applyTemplate(BUILTIN[0]);
-syncImg(); fit(); restoreFonts();
+syncImg(); syncChr(); fit(); restoreFonts();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
 // ネット公開時：オフラインでも開けるように＆アプリとしてインストールできるように
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
